@@ -1,24 +1,27 @@
 [![Build & Test .NET 11.0](https://github.com/leandro-cervelin/cf_api_net_core/actions/workflows/dotnet-core.yml/badge.svg)](https://github.com/leandro-cervelin/cf_api_net_core/actions/workflows/dotnet-core.yml) [![CodeQL .NET 11.0](https://github.com/leandro-cervelin/cf_api_net_core/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/leandro-cervelin/cf_api_net_core/actions/workflows/codeql-analysis.yml)
 
-# .NET 11 Customer API: an example app
+# .NET 11 Customer API
 
-A small REST API for managing customers, built with ASP.NET Core, Entity Framework Core and SQL Server.
-You can sign up, log in to get a token, and read, update or delete your own customer record.
+A small REST API for managing customers, built with ASP.NET Core, Entity Framework Core and SQL Server. You can
+sign up, log in to get a token, and then read, update or delete your own record.
 
-It's meant as a reference you can read from top to bottom. The business logic is kept separate from the web and
-database code, and there are unit and integration tests.
+I keep this project up to date with each .NET release and use it as my reference for structuring an ASP.NET Core
+app. There's only one entity, so you can read the whole thing in an afternoon. It still has the parts real apps
+need: layers, tests, auth, migrations and a Docker setup.
 
 - [Quick start](#quick-start)
 - [Try it](#try-it)
 - [How the code is organized](#how-the-code-is-organized)
 - [Running the tests](#running-the-tests)
-- [Going further](#going-further): local development without Docker, authentication details, deployment and
-  hardening
+- [Local development without Docker](#local-development-without-docker)
+- [Authentication](#authentication)
+- [What this doesn't do](#what-this-doesnt-do)
+- [Running it in production](docs/production.md)
 
 ## Quick start
 
-You need [Docker](https://www.docker.com/products/docker-desktop/) (with Linux containers). That's all: Docker
-builds the app and runs SQL Server for you.
+All you need is [Docker](https://www.docker.com/products/docker-desktop/) with Linux containers. Docker builds the
+app and runs SQL Server too.
 
 1. Clone the repository and go to the `src` folder:
 
@@ -27,14 +30,14 @@ builds the app and runs SQL Server for you.
    cd cf_api_net_core/src
    ```
 
-2. Create the settings file. It holds the database passwords and the key used to sign login tokens:
+2. Create the settings file, which holds the database passwords and the key used to sign login tokens:
 
    ```bash
    cp CF.Api/.env.example CF.Api/.env
    ```
 
-   The sample values are fine for trying the app on your own machine. Replace them with your own random values
-   before running it anywhere else. `.env` is gitignored, so it won't be committed.
+   The sample values are fine for running it on your own machine. Change them before running it anywhere else.
+   `.env` is gitignored.
 
 3. Start everything:
 
@@ -42,16 +45,16 @@ builds the app and runs SQL Server for you.
    docker compose -f CF.Api/docker-compose.yml up --build
    ```
 
-   The first run takes a few minutes while the images download. When you see the API log that it's listening,
-   it's ready at **http://localhost:8888**.
+   The first run takes a few minutes to download the images. Once the API logs that it's listening, go to
+   **http://localhost:8888**.
 
-To stop it, press `Ctrl+C`. `docker compose -f CF.Api/docker-compose.yml down` removes the containers. Add `-v` to
-that command to also delete the database.
+Press `Ctrl+C` to stop. `docker compose -f CF.Api/docker-compose.yml down` removes the containers, and adding `-v`
+deletes the database as well.
 
 ## Try it
 
-These examples use `curl` against the Docker setup. If you'd rather click through it, run the API locally instead
-(see [Local development](#local-development-without-docker)) and use the interactive docs page at
+These examples use `curl` against the Docker setup. If you'd rather click around, run the API
+[without Docker](#local-development-without-docker) and open the interactive docs at
 https://localhost:7242/scalar/v1.
 
 **1. Sign up.** Anyone can create an account:
@@ -59,24 +62,24 @@ https://localhost:7242/scalar/v1.
 ```bash
 curl -i -X POST http://localhost:8888/api/v1/customer \
   -H "Content-Type: application/json" \
-  -d '{"firstName":"Ada","surname":"Lovelace","email":"ada@example.com","password":"Password1@","confirmPassword":"Password1@"}'
+  -d '{"firstName":"Sam","surname":"Taylor","email":"sam@example.com","password":"Str0ng-pass","confirmPassword":"Str0ng-pass"}'
 ```
 
-The response is `201 Created` with the new customer's id, for example `{"id":1}`.
+You get back `201 Created` and the new id, e.g. `{"id":1}`.
 
-**2. Log in.** Exchange the email and password for an access token:
+**2. Log in** with the same email and password to get a token:
 
 ```bash
 curl -X POST http://localhost:8888/api/v1/auth/token \
   -H "Content-Type: application/json" \
-  -d '{"email":"ada@example.com","password":"Password1@"}'
+  -d '{"email":"sam@example.com","password":"Str0ng-pass"}'
 ```
 
 ```json
 { "accessToken": "eyJhbGciOi...", "tokenType": "Bearer", "expiresAt": "..." }
 ```
 
-**3. Call a protected endpoint.** Send the token in the `Authorization` header:
+**3. Read your record**, sending the token in the `Authorization` header:
 
 ```bash
 curl http://localhost:8888/api/v1/customer/1 \
@@ -84,14 +87,14 @@ curl http://localhost:8888/api/v1/customer/1 \
 ```
 
 ```json
-{ "id": 1, "email": "ada@example.com", "firstName": "Ada", "surname": "Lovelace", "fullName": "Ada Lovelace" }
+{ "id": 1, "email": "sam@example.com", "firstName": "Sam", "surname": "Taylor", "fullName": "Sam Taylor" }
 ```
 
-Things to try next:
+Now try to break it:
 
-- Leave out the header: you get `401 Unauthorized`.
-- Ask for another customer's id: you get `403 Forbidden`. Customers can only see their own record.
-- Sign up with a weak password or an email that's already taken: you get `400 Bad Request` with the reason.
+- Drop the header and you get `401 Unauthorized`.
+- Ask for someone else's id and you get `403 Forbidden`.
+- Sign up with a weak password, or an email that's taken, and you get `400 Bad Request` with the reason.
 
 All the endpoints:
 
@@ -104,11 +107,11 @@ All the endpoints:
 | `DELETE /api/v1/customer/{id}` | delete a customer | that customer, or an admin |
 | `GET /api/v1/customer` | list and search customers | admins only |
 
-Admins are explained in [Authentication in detail](#authentication-in-detail).
+[Admins](#admins) are set in configuration.
 
 ## How the code is organized
 
-The code is split into projects by responsibility. The arrows show which project uses which:
+Each project has one job. The arrows show which project uses which:
 
 ```text
 CF.Api / CF.ConsoleApp        entry points: HTTP endpoints, configuration, startup
@@ -123,74 +126,67 @@ CF.Customer.Infrastructure    database access with EF Core (implements interface
 CF.Migrations                 EF Core migrations, which create and update the database schema
 ```
 
-The important rule: **Domain and Application don't know about ASP.NET or EF Core.** They only declare interfaces
-such as `ICustomerRepository`, and Infrastructure provides the implementations. So the business rules can be
-tested without a web server or a database, and the same core can be reused by other kinds of apps.
+The one rule worth remembering: **Domain and Application know nothing about ASP.NET or EF Core.** They declare
+interfaces like `ICustomerRepository`, and Infrastructure implements them. That's what lets the business rules be
+tested without a web server or a database.
 
 ### Following one request
 
-Here's what happens when someone calls `GET /api/v1/customer/1`:
+Here's the path of `GET /api/v1/customer/1`:
 
-1. **[`CustomerController`](src/CF.Api/Controllers/CustomerController.cs)** (Api) receives the HTTP request,
-   checks the caller is allowed to see customer 1, and calls the facade.
-2. **[`CustomerFacade`](src/CF.Customer.Application/Facades/CustomerFacade.cs)** (Application) uses
-   [`CustomerMapper`](src/CF.Customer.Application/Mappers/CustomerMapper.cs) to turn the request DTO into a domain
-   filter, and calls the service.
-3. **[`CustomerService`](src/CF.Customer.Domain/Services/CustomerService.cs)** (Domain) applies the business rules,
-   such as page size limits, unique emails and password hashing, and asks the repository for the data. The rules
-   for a single customer (a valid email, a strong enough password) are methods on the
-   [`Customer`](src/CF.Customer.Domain/Entities/Customer.cs) entity itself.
+1. **[`CustomerController`](src/CF.Api/Controllers/CustomerController.cs)** (Api) receives the request, checks
+   the caller is allowed to see customer 1, and hands off to the facade.
+2. **[`CustomerFacade`](src/CF.Customer.Application/Facades/CustomerFacade.cs)** (Application) is the layer the
+   controller talks to. It turns DTOs into domain objects with
+   [`CustomerMapper`](src/CF.Customer.Application/Mappers/CustomerMapper.cs) and calls the service.
+3. **[`CustomerService`](src/CF.Customer.Domain/Services/CustomerService.cs)** (Domain) applies the rules that
+   need the database, like unique emails and page size limits, and hashes passwords. Rules about a single
+   customer, like a valid email, live on the [`Customer`](src/CF.Customer.Domain/Entities/Customer.cs) entity.
 4. **[`CustomerRepository`](src/CF.Customer.Infrastructure/Repositories/CustomerRepository.cs)** (Infrastructure)
-   queries SQL Server through EF Core's
+   queries SQL Server through
    [`CustomerContext`](src/CF.Customer.Infrastructure/DbContext/CustomerContext.cs).
-5. The result goes back up the same way. The facade maps the `Customer` entity to a `CustomerResponseDto`, so
-   fields like the password hash never leave the API.
+5. On the way back, the facade maps the entity to a `CustomerResponseDto`. The password hash never leaves the API.
 
-If a rule is broken, the service throws a `ValidationException` (or `EntityNotFoundException`), and
-[`ExceptionFilter`](src/CF.Api/Filters/ExceptionFilter.cs) turns it into a `400` (or `404`) response. That filter is
-the one place where exceptions become HTTP status codes.
+When a rule is broken, the service throws a `ValidationException` or `EntityNotFoundException`.
+[`ExceptionFilter`](src/CF.Api/Filters/ExceptionFilter.cs) turns those into `400` and `404`. It's the only place
+that maps exceptions to status codes.
 
-All of these classes are connected with dependency injection in one place:
+Everything is wired up for dependency injection in
 [`AddCustomerCore`](src/CF.Customer.Infrastructure/DependencyInjection/ServiceCollectionExtensions.cs).
 
 ### The console app
 
-[`CF.ConsoleApp`](src/CF.ConsoleApp/Program.cs) is a second entry point that uses the same core, registered with
-the same `AddCustomerCore` call. It creates a customer, reads it back and lists the first page, all without
-ASP.NET. It's there to show that the business logic doesn't depend on the web layer. See
-[Running the console app](#running-the-console-app) to run it.
+[`CF.ConsoleApp`](src/CF.ConsoleApp/Program.cs) is a second entry point built on the same `AddCustomerCore` call.
+It creates a customer, reads it back and lists the first page, with no ASP.NET at all. It exists to prove the core
+really doesn't depend on the web layer.
 
 ### Where to start reading
 
-- [`Program.cs`](src/CF.Api/Program.cs): how the API starts, in about 40 lines.
-- [`Customer.cs`](src/CF.Customer.Domain/Entities/Customer.cs): the entity and its validation rules.
-- [`CustomerService.cs`](src/CF.Customer.Domain/Services/CustomerService.cs): the business rules that need the
-  database, such as "the email isn't taken".
-- [`CustomerController.cs`](src/CF.Api/Controllers/CustomerController.cs): the HTTP endpoints.
+- [`Program.cs`](src/CF.Api/Program.cs): API startup, about 40 lines.
+- [`Customer.cs`](src/CF.Customer.Domain/Entities/Customer.cs): the entity and its validation.
+- [`CustomerService.cs`](src/CF.Customer.Domain/Services/CustomerService.cs): rules like "the email isn't taken".
+- [`CustomerController.cs`](src/CF.Api/Controllers/CustomerController.cs): the endpoints.
 - [`CustomerServiceTest.cs`](src/CF.Customer.UnitTest/Domain/Services/CustomerServiceTest.cs): how the rules are
   tested.
 
-Skip [`Startup/ProductionSetup.cs`](src/CF.Api/Startup/ProductionSetup.cs) at first. It holds the production
-concerns, such as rate limiting, security headers and health checks, which are explained in
-[Going further](#going-further).
+You can skip [`Startup/ProductionSetup.cs`](src/CF.Api/Startup/ProductionSetup.cs) for now. It's rate limiting,
+security headers and health checks, covered in [docs/production.md](docs/production.md).
 
 ### Adding another entity
 
-The project has one entity, but it's set up for more. Say you want customers to have addresses. You'd add an
-`Address` class and follow the same path through each layer:
+Say you want customers to have addresses. Add an `Address` class and repeat what `Customer` does in each layer:
 
 | Layer | Add |
 | --- | --- |
-| Domain | `Entities/Address.cs` with its validation rules; `Repositories/IAddressRepository.cs` extending `IRepositoryBase<Address>`; `Services/AddressService.cs` and its interface |
-| Infrastructure | a `DbSet<Address>` and its table mapping in `CustomerContext`; `Repositories/AddressRepository.cs`; registrations in `AddCustomerCore` |
+| Domain | `Entities/Address.cs` with its validation; `Repositories/IAddressRepository.cs` extending `IRepositoryBase<Address>`; `Services/AddressService.cs` and its interface |
+| Infrastructure | a `DbSet<Address>` and its mapping in `CustomerContext`; `Repositories/AddressRepository.cs`; registrations in `AddCustomerCore` |
 | Application | the DTOs, an `AddressMapper`, and `AddressFacade` with its interface |
 | Api | `Controllers/AddressController.cs` |
-| Migrations | a new migration (see below) |
-| Tests | the same kinds of tests that exist for `Customer` |
+| Migrations | a new migration (below) |
+| Tests | the same kinds of tests `Customer` has |
 
-[`RepositoryBase<T>`](src/CF.Customer.Infrastructure/Repositories/RepositoryBase.cs) is what saves you work here.
-It already has add, get, update, remove and save for any entity, so `AddressRepository` only needs the queries
-specific to addresses:
+[`RepositoryBase<T>`](src/CF.Customer.Infrastructure/Repositories/RepositoryBase.cs) already handles add, get,
+update, remove and save, so your repository only needs its own queries:
 
 ```csharp
 public class AddressRepository(CustomerContext context)
@@ -200,50 +196,33 @@ public class AddressRepository(CustomerContext context)
 }
 ```
 
-To create the migration, run this from anywhere in the repository. It needs the EF Core tool (version 11 or later),
-which you can install with `dotnet tool install --global dotnet-ef`.
+Then create the migration from anywhere in the repository. You'll need the EF Core tool, version 11 or later
+(`dotnet tool install --global dotnet-ef`):
 
 ```bash
 dotnet ef migrations add AddAddress
 ```
 
-No `--project` or `--startup-project` is needed: `.config/dotnet-ef.json` sets them to `CF.Migrations` (where the
-migrations live) and `CF.Api` (whose configuration the tool reads). Passing either option still overrides it.
-
-A generic repository is one common way to organize data access, not the only one. EF Core's `DbContext` already
-works like a repository, and many projects use it directly from their services.
+A generic repository is just one way to do data access. EF Core's `DbContext` is already a repository of sorts,
+and plenty of projects use it straight from their services.
 
 ## Running the tests
 
-From the repository root:
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download). From the repository root:
 
 ```bash
 dotnet test
 ```
 
-You need the [.NET 11 SDK](https://dotnet.microsoft.com/download). The test projects:
+`CF.Customer.UnitTest` and `CF.Api.UnitTest` run without a database. `CF.IntegrationTest` starts a real SQL Server
+with [Testcontainers](https://testcontainers.com/) and calls the real API, so Docker has to be running.
 
-- `CF.Customer.UnitTest` and `CF.Api.UnitTest`: unit tests. They don't need a database.
-- `CF.IntegrationTest`: starts a real SQL Server in Docker with [Testcontainers](https://testcontainers.com/) and
-  calls the real API, so Docker must be running.
-
----
-
-## Going further
-
-Everything below is optional. It covers running the API without Docker, the details of authentication, and what
-the app does to be safe to deploy. You don't need any of it to understand how the code is organized.
-
-Most of the deployment and hardening code is in [`Startup/ProductionSetup.cs`](src/CF.Api/Startup/ProductionSetup.cs),
-and the authentication code is in [`Authentication/`](src/CF.Api/Authentication).
-
-### Local development (without Docker)
+## Local development without Docker
 
 You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) and a SQL Server you can connect to.
 
-The committed `appsettings.json` intentionally leaves out the database password and the signing key. Provide them
-with [user-secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), so no credential is committed.
-From the `src` folder:
+`appsettings.json` has no database password or signing key in it. Set them with
+[user-secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), from the `src` folder:
 
 ```bash
 dotnet user-secrets --project CF.Api set "ConnectionStrings:DbConnection" "Data Source=localhost;Initial Catalog=CF;User ID=sa;Password=<your-password>;TrustServerCertificate=True;"
@@ -253,162 +232,74 @@ dotnet user-secrets --project CF.Api set "ConnectionStrings:DbConnection" "Data 
 dotnet user-secrets --project CF.Api set "Jwt:SigningKey" "<random value, e.g. from: openssl rand -base64 48>"
 ```
 
-Then run the API:
+Then run it:
 
 ```bash
 dotnet run --project CF.Api
 ```
 
-In Development the API applies pending migrations on startup (`Database:MigrateOnStartup` is `true` in
-`appsettings.Development.json`). The interactive API docs are at https://localhost:7242/scalar/v1. To use them,
-call `POST /api/v1/auth/token`, paste the `accessToken` into the authentication panel (Bearer), and the protected
-endpoints (marked with a lock) send it automatically.
+In Development the API creates and migrates the database on startup. Open https://localhost:7242/scalar/v1, call
+`POST /api/v1/auth/token`, and paste the `accessToken` into the authentication panel. The endpoints marked with a
+lock then send it for you.
 
-#### Running the console app
-
-`CF.ConsoleApp`'s `launchSettings.json` sets `DOTNET_ENVIRONMENT=Development`, so `dotnet run` picks up the API's
-user-secrets (they share a `UserSecretsId`) for the connection string. You can also pass it with the
-`ConnectionStrings__DbConnection` environment variable instead.
+To run the console app:
 
 ```bash
 dotnet run --project CF.ConsoleApp
 ```
 
-### What Docker Compose runs
+It shares the API's user-secrets, so there's nothing else to set up. You can also pass the connection string in
+the `ConnectionStrings__DbConnection` environment variable.
 
-Compose starts four services, in order:
+## Authentication
 
-| Service | What it does | Database login |
-| --- | --- | --- |
-| `db` | SQL Server, with data in the `mssql-data` volume. Reports healthy once it accepts connections. | |
-| `db-init` | Creates the `CF` database and the API's `cf_app` login ([`init-app-login.sql`](src/CF.Api/db/init-app-login.sql)), then exits. | `sa` |
-| `migrate` | Runs the EF Core migration bundle against `db`, then exits. | `sa` |
-| `api` | Starts only after `migrate` has finished successfully. Listens on http://localhost:8888. | `cf_app` |
+Login returns a JWT signed with `Jwt:SigningKey` (HMAC-SHA256, at least 32 bytes). The app won't start without
+the key. Locally it comes from user-secrets, and with Docker Compose from `JWT_SIGNING_KEY` in `CF.Api/.env`.
+The code is in [`src/CF.Api/Authentication`](src/CF.Api/Authentication).
 
-Compose runs the API in the Production environment, so the Scalar docs page isn't served there. Use local
-development for that. It also serves plain HTTP only, so it turns off HTTPS redirection with
-`HttpsRedirection__Enabled=false`. Leave that setting on in a real deployment.
+### Admins
 
-### Authentication in detail
+Admins are listed by customer id in `Jwt:AdminCustomerIds`, e.g. `Jwt__AdminCustomerIds__0=1`. It's ids and not
+emails because emails aren't verified. Otherwise someone could sign up with the admin's address before the admin
+did.
 
-Tokens are JWTs signed with `Jwt:SigningKey` (HMAC-SHA256, at least 32 bytes). The app refuses to start without
-it. The key is never committed: use user-secrets locally, and `JWT_SIGNING_KEY` in `CF.Api/.env` with Docker
-Compose.
+### Changing your password
 
-Admins are listed by customer id in `Jwt:AdminCustomerIds` (e.g. `Jwt__AdminCustomerIds__0=1`). Ids are used
-rather than emails because emails aren't verified, and anyone could register an admin address that isn't taken
-yet.
-
-#### Changing the password
-
-`PUT /api/v1/customer/{id}` always carries the full record, including `password`. Sending the existing password
-proves the caller knows it, so name and email edits need nothing else. To set a **new** password, also send
-`currentPassword`. Without it, or if it's wrong, the request fails with 400. This way a stolen token alone can't
-take over an account. Admins editing another customer's account are exempt, as they can't know that password.
-
-Passwords are limited to 72 bytes (UTF-8), because bcrypt ignores anything beyond that.
-
-#### Token revocation
-
-Each customer has a security stamp, embedded in every token they get. Changing the password or email rotates it,
-and deleting the customer removes it. Either way, all previously issued tokens are rejected (401) and the client
-has to log in again. Changing only the name keeps tokens valid.
-
-Stamps are cached per instance for `Jwt:SecurityStampCacheSeconds` (default 30). A change made through an instance
-takes effect there immediately; other instances pick it up when their cache entry expires. Set it to `0` to check
-the database on every request.
-
-### Logging
-
-The API logs with [Serilog](https://serilog.net/), configured in the `Serilog` section of `appsettings.json` and
-`appsettings.Development.json`. Logs go to the console only, which is what containers expect.
-
-- Each request gets one line, such as `HTTP GET /api/v1/customer/1 responded 200 in 12.3 ms`. The query string is
-  left out, because filters such as `?email=` contain personal data.
-- Client mistakes (a `400`, `404` or `409`) are logged as one-line warnings. Unexpected exceptions are logged as
-  errors with their stack trace.
-- To change how much is logged, edit `MinimumLevel`. For example, Development shows the SQL that EF Core runs,
-  because `Microsoft` is set to `Information` there.
-
-Serilog keeps each message's values as named properties, such as `StatusCode` or `Elapsed`. To send logs to a
-tool that reads JSON, replace `outputTemplate` with
-`"formatter": "Serilog.Formatting.Compact.CompactJsonFormatter, Serilog.Formatting.Compact"`.
-
-### Deployment
-
-#### Database migrations
-
-Outside Development the API does **not** migrate on startup (`Database:MigrateOnStartup` defaults to `false`).
-With several instances, startup migrations race each other, and they force the app's database login to have
-schema-change (DDL) rights. Apply migrations as a separate step before rolling out the new version instead.
-
-With Docker, build the `migrator` target and run it once with `ConnectionStrings__DbConnection` set. That's what
-the `migrate` service in Compose does; in Kubernetes it fits a Job or an init container. From the `src` folder:
-
-```bash
-docker build -f CF.Api/Dockerfile --target migrator -t cf-api-migrator .
-```
-
-Without Docker, build a bundle and run it from your pipeline:
-
-```bash
-dotnet ef migrations bundle -o efbundle
-```
-
-```bash
-./efbundle --connection "<connection string>"
-```
-
-The bundle only applies migrations that are still pending, so running it on every deploy is safe.
-
-#### Behind a reverse proxy or load balancer
-
-Rate limiting is per client IP, and HTTPS redirection and HSTS depend on the request scheme. Behind a proxy, both
-come from `X-Forwarded-For` / `X-Forwarded-Proto`, which are trusted **only** from the proxies you list. Trusting
-them from anyone would let clients choose their own IP and get around the rate limit.
+`PUT /api/v1/customer/{id}` takes the whole record, password included. To change only your name or email, send
+your current password as `password`:
 
 ```json
-"ForwardedHeaders": {
-  "KnownProxies": [ "10.0.0.5" ],
-  "KnownNetworks": [ "10.0.0.0/8" ]
-}
+{ "firstName": "Sam", "surname": "Lee", "email": "sam@example.com", "password": "Str0ng-pass", "confirmPassword": "Str0ng-pass" }
 ```
 
-Or with environment variables: `ForwardedHeaders__KnownProxies__0=10.0.0.5`. Loopback is always trusted.
+To change the password, put the new one in `password` and the old one in `currentPassword`:
 
-#### Health checks
+```json
+{ "firstName": "Sam", "surname": "Lee", "email": "sam@example.com", "password": "N3w-pass!", "confirmPassword": "N3w-pass!", "currentPassword": "Str0ng-pass" }
+```
 
-| Endpoint | Checks | Access | Rate limited |
-| --- | --- | --- | --- |
-| `/health/live` | the process is up | anonymous | no |
-| `/health/ready` | the database is reachable | anonymous | no |
-| `/health` | everything, as a detailed JSON report | admin token | yes |
+If `currentPassword` is missing or wrong, you get a `400`. That way someone who steals a token still can't lock
+you out of your account. An admin editing someone else's account doesn't need it.
 
-Point liveness and readiness probes at `/health/live` and `/health/ready`. The detailed report names the checks and
-their timings, so it's limited to admins.
+Passwords are capped at 72 bytes, since bcrypt ignores the rest.
 
-### Hardening
+### When tokens stop working
 
-#### Least privilege
+Changing your password or email logs you out everywhere: every token issued before the change gets a `401`.
+Deleting the account does the same. Changing your name doesn't.
 
-- **Database:** the API connects as `cf_app`, a login that can only read and write data (`db_datareader` and
-  `db_datawriter` in `CF`). It can't change the schema or reach other databases, which limits the damage if the
-  app is ever compromised. Only the migration step uses a privileged login. Outside Compose, create an equivalent
-  login with the same script (run it as an admin with `sqlcmd -v AppLogin=... AppPassword=...`). Keep
-  `Database:MigrateOnStartup` off with such a login, since it can't apply migrations.
-- **Container:** the API and migrator images run as the unprivileged `app` user (UID 1654) from the .NET base
-  image and listen on port 8080. They log to stdout only, so the app folder doesn't need to be writable.
+Under the hood each customer has a security stamp that's copied into their tokens and replaced on those changes.
+Each instance caches stamps for `Jwt:SecurityStampCacheSeconds` (30 by default), so with several instances a
+change can take up to that long to reach all of them. Set it to `0` to check the database on every request.
 
-#### Rate limiting
+## What this doesn't do
 
-Each client IP gets `RateLimiting:PermitLimit` requests per `RateLimiting:WindowSeconds` (60 per 60 seconds by
-default). Beyond that the API answers `429 Too Many Requests` with a `Retry-After` header: the seconds left until
-the window resets.
+It's a sample, and some things are left out on purpose:
 
-#### Security headers
+- No refresh tokens. When a token expires, you log in again.
+- No email verification or password reset.
+- Admins are set in configuration. There's no roles table.
+- Only the one entity, `Customer`.
 
-Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`
-and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (the Development-only Scalar page is
-exempt from the CSP). API responses are also marked `Cache-Control: no-store`, so customer data isn't kept by
-browsers or proxies. Outside Development the API sends HSTS on HTTPS responses, and Kestrel's `Server` header is
-turned off.
+For deployment, logging, migrations in CI and the hardening that's already in place, see
+[docs/production.md](docs/production.md).
