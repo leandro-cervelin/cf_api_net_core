@@ -14,20 +14,20 @@
 	<ItemGroup>
 		<PackageReference Include="Asp.Versioning.Mvc" Version="10.2.1" />
 		<PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.2.1" />
-		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
-		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
+		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
 		<!-- Required by the dotnet ef tools on the startup project; EF Core 11 Tools no longer brings it in. -->
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0">
+		<PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.1">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0" />
-		<PackageReference Include="Scalar.AspNetCore" Version="3.4.3" />
+		<PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.1" />
+		<PackageReference Include="Scalar.AspNetCore" Version="3.5.0" />
 		<PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
 	</ItemGroup>
 	<ItemGroup>
